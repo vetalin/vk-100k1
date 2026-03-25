@@ -1,123 +1,73 @@
-import { useState, useEffect } from 'react';
-import { Button, Card, Title, Text, CardGrid, Separator } from '@vkontakte/vkui';
+import React from 'react';
+import { Button } from '@vkontakte/vkui';
+import '@vkontakte/vkui/dist/vkui.css';
 import bridge from '@vkontakte/vk-bridge';
-import type { TotemAnimal, ElementType, Rank } from '../types';
 
 interface ResultScreenProps {
-  animal: TotemAnimal;
-  rank: Rank;
-  answers: ElementType[];
+  score: number;
+  total: number;
   onRestart: () => void;
 }
 
-type RevealPhase = 'countdown' | 'revealed';
+function getResultEmoji(score: number, total: number): { emoji: string; text: string } {
+  const pct = (score / total) * 100;
+  if (pct >= 80) return { emoji: '🏆', text: 'Гений! Ты знаешь народ!' };
+  if (pct >= 60) return { emoji: '🌟', text: 'Отлично! Почти гений!' };
+  if (pct >= 40) return { emoji: '🤔', text: 'Неплохо! Но есть куда расти!' };
+  if (pct >= 20) return { emoji: '😅', text: 'Ну... бывает!' };
+  return { emoji: '🤦', text: 'Народ ты не понимаешь 😄' };
+}
 
-export function ResultScreen({ animal, rank, onRestart }: ResultScreenProps) {
-  const [revealPhase, setRevealPhase] = useState<RevealPhase>('countdown');
-  const [countdown, setCountdown] = useState(3);
-
-  useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => {
-        setCountdown(countdown - 1);
-      }, 600);
-      return () => clearTimeout(timer);
-    } else if (revealPhase === 'countdown') {
-      setRevealPhase('revealed');
-      try {
-        bridge.send('VKWebAppFlashSetLevel', { level: 2 });
-      } catch (e) {
-        // Haptic not available
-      }
-    }
-  }, [countdown, revealPhase]);
+export const ResultScreen: React.FC<ResultScreenProps> = ({ score, total, onRestart }) => {
+  const { emoji, text } = getResultEmoji(score, total);
+  const maxScore = 50 * 5; // 5 questions × 50 max per question
 
   const handleShare = async () => {
     try {
       await bridge.send('VKWebAppShare', {
-        link: `https://vk.com/app${import.meta.env.VITE_VK_APP_ID || 54498046}`,
+        link: 'https://vk.com/app1234567',
       });
     } catch (e) {
-      console.log('Share not available');
+      // Fallback: try native share
+      try {
+        const shareUrl = `https://vk.com/app1234567`;
+        window.open(shareUrl, '_blank');
+      } catch (_) {
+        // ignore
+      }
     }
   };
 
   return (
-    <div style={{ padding: '16px', textAlign: 'center' }}>
-      <Title level="1" style={{ marginBottom: '8px', fontSize: '24px' }}>
-        Твой тотемный зверь
-      </Title>
-      
-      <Separator style={{ margin: '16px 0' }} />
-      
-      {revealPhase === 'countdown' ? (
-        <div 
-          key={countdown}
-          className="animate-countdownPulse"
-          style={{ 
-            fontSize: '120px', 
-            fontWeight: 'bold',
-            color: 'var(--vkui--color_text_accent)',
-            height: '200px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}
+    <div className="screen-container animate-fadeIn">
+      <div className="result-emoji">{emoji}</div>
+      <div className="result-label">Твой результат</div>
+      <div className="result-score">{score}</div>
+      <p style={{ opacity: 0.6, marginBottom: 4 }}>
+        из {maxScore} возможных
+      </p>
+      <p style={{ fontSize: 18, marginTop: 8, fontWeight: 600 }}>{text}</p>
+
+      <div className="buttons-row" style={{ flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <Button
+          size="l"
+          mode="primary"
+          onClick={handleShare}
+          className="action-btn"
+          style={{ maxWidth: 280, width: '100%' }}
         >
-          {countdown || '🐾'}
-        </div>
-      ) : (
-        <>
-          <div 
-            className="animate-scaleIn"
-            style={{ fontSize: '96px', marginBottom: '16px' }}
-          >
-            {animal.emoji}
-          </div>
-          
-          <Title level="2" style={{ marginBottom: '8px' }}>
-            {animal.name}
-          </Title>
-          
-          <Text 
-            style={{ 
-              display: 'block', 
-              marginBottom: '16px',
-              color: 'var(--vkui--color_text_accent)'
-            }}
-          >
-            {rank.rank} • {rank.subtitle}
-          </Text>
-
-          <CardGrid style={{ marginBottom: '24px' }}>
-            <Card style={{ padding: '16px' }}>
-              <Text>
-                {animal.description}
-              </Text>
-            </Card>
-          </CardGrid>
-
-          <CardGrid>
-            <Button
-              size="l"
-              stretched
-              mode="secondary"
-              onClick={handleShare}
-            >
-              Поделиться результатом
-            </Button>
-            
-            <Button
-              size="l"
-              stretched
-              mode="primary"
-              onClick={onRestart}
-            >
-              Пройти снова
-            </Button>
-          </CardGrid>
-        </>
-      )}
+          📤 Поделиться
+        </Button>
+        <Button
+          size="l"
+          mode="secondary"
+          onClick={onRestart}
+          className="action-btn"
+          style={{ maxWidth: 280, width: '100%' }}
+        >
+          🔄 Играть снова
+        </Button>
+      </div>
     </div>
   );
-}
+};
